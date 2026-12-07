@@ -123,7 +123,7 @@ pub(super) fn start_mount_signal_listeners(reconcile: SyncSender<()>, logs: Send
                 interface.rsplit('.').next().unwrap_or("gvfs")
             ))
             .spawn(move || {
-                if let Err(error) = listen_for_interface(interface, &reconcile) {
+                if let Err(error) = zbus::block_on(listen_for_interface(interface, &reconcile)) {
                     let _ = logs.send(format!(
                         "auto-import: GVfs D-Bus listener for {interface} stopped: {error:#}; periodic discovery remains active"
                     ));
@@ -133,21 +133,23 @@ pub(super) fn start_mount_signal_listeners(reconcile: SyncSender<()>, logs: Send
     }
 }
 
-fn listen_for_interface(interface: &'static str, reconcile: &SyncSender<()>) -> Result<()> {
-    use zbus::{
-        MatchRule,
-        blocking::{Connection, MessageIterator},
-        message::Type,
-    };
+async fn listen_for_interface(interface: &'static str, reconcile: &SyncSender<()>) -> Result<()> {
+    use std::num::NonZeroUsize;
 
-    let connection = Connection::session().context("connecting to the session D-Bus")?;
+    use futures_util::StreamExt;
+    use zbus::{Connection, MatchRule, MessageStream, message::Type};
+
+    let connection = Connection::session()
+        .await
+        .context("connecting to the session D-Bus")?;
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
-        .interface(interface)?
-        .build();
-    let iterator = MessageIterator::for_match_rule(rule, &connection, Some(8))
+        .interface(interface)
+        .build()?;
+    let mut messages = MessageStream::for_match_rule(rule, &connection, NonZeroUsize::new(8))
+        .await
         .with_context(|| format!("subscribing to {interface} signals"))?;
-    for message in iterator {
+    while let Some(message) = messages.next().await {
         message.with_context(|| format!("receiving {interface} signal"))?;
         let _ = reconcile.try_send(());
     }

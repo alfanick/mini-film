@@ -1,11 +1,12 @@
 [package]
 name = "mini-film"
-version = "23.3.0"
+version = "23.3.1"
 description = "Review and publish RAW, JPEG, and HEIC photos with optional Lightroom-style film emulation profiles."
 repository = "https://github.com/alfanick/mini-film"
 homepage = "https://github.com/alfanick/mini-film"
 readme = "README.md"
 edition = "2024"
+rust-version = "1.99"
 license = "MIT"
 
 [workspace]
@@ -30,11 +31,10 @@ strip = "symbols"
 
 [dependencies]
 chrono = "0.4.42"
-exif = { package = "kamadak-exif", version = "0.6.1" }
-filetime = "0.2.29"
-anyhow = "1.0.103"
-clap = { version = "4.6.6", features = ["derive"] }
-flate2 = "1.1.10"
+exif = { package = "kamadak-exif", version = "0.6.2" }
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+flate2 = "1.1.11"
 handlebars = "6.4.4"
 image = "0.25.10"
 indicatif = "0.18.6"
@@ -43,40 +43,41 @@ png = "0.18.1"
 pulp = "0.22.3"
 quick-xml = "0.42.0"
 rayon = "1.12.0"
-sea-orm = { version = "=2.0.2", default-features = false, features = ["macros", "runtime-tokio", "sqlx-sqlite"] }
-sea-orm-migration = { version = "=2.0.2", default-features = false, features = ["runtime-tokio", "sqlx-sqlite"] }
-sanitize-filename = "0.7.0-beta"
-serde_json = "1.0.151"
+sea-orm = { version = "=2.0.4", default-features = false, features = ["macros", "runtime-tokio", "sqlx-sqlite"] }
+sea-orm-migration = { version = "=2.0.4", default-features = false, features = ["runtime-tokio", "sqlx-sqlite"] }
+sanitize-filename = "0.8.0-beta"
+serde_json = "1.0.157"
 serde = { version = "1.0.228", features = ["derive"] }
-schemars = "=1.2.2"
+schemars = "=1.2.3"
 sha1 = "0.11.0"
 ttf-parser = "0.25.1"
-ttf2woff2 = { version = "=0.13.3", default-features = false }
-self_update = { version = "1.3.0", default-features = false, features = ["reqwest", "native-tls", "github", "archive-tar", "compression-tar-gz"], optional = true }
+ttf2woff2 = { version = "=0.14.1", default-features = false }
+self_update = { version = "1.3.4", default-features = false, features = ["reqwest", "native-tls", "github", "archive-tar", "compression-tar-gz"], optional = true }
 tar = "0.4.44"
 tempfile = "3.27.0"
-walkdir = "2.5.0"
-zip = { version = "8.6.0", default-features = false }
+walkdir = "2.5.1"
+zip = { version = "9.9.0", default-features = false }
 include_dir = "0.7.4"
-notify = "8.2.0"
-sysinfo = "0.39.6"
+notify = "9.0.0"
+sysinfo = "0.40.5"
 axum = { version = "0.8.9", features = ["http2"] }
-tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "fs", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "fs", "sync", "time"] }
 async-stream = "0.3.6"
 tower-http = { version = "0.7.1", features = ["fs"] }
 tower = "0.5.3"
-tauri = { version = "2.11.5", optional = true }
-tauri-plugin-dialog = { version = "2.7.3", optional = true }
-arc-swap = "1"
+tauri = { version = "2.13.0", optional = true }
+tauri-plugin-dialog = { version = "2.9.0", optional = true }
+arc-swap = "1.9.5"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-zbus = { version = "5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
+futures-util = { version = "0.3.34", default-features = false }
+zbus = { version = "6.6.0", default-features = false, features = ["tokio"] }
 
 [build-dependencies]
-tauri-build = { version = "2.6.3", optional = true }
-schemars = "=1.2.2"
+tauri-build = { version = "2.8.0", optional = true }
+schemars = "=1.2.3"
 serde = { version = "1.0.228", features = ["derive"] }
-serde_json = "1.0.151"
+serde_json = "1.0.157"
 
 [dev-dependencies]
 criterion = { version = "0.8.2", features = ["html_reports"] }

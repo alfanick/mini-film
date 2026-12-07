@@ -4,7 +4,6 @@ use crate::app::cache::{
     MIGRATION_CONFLICT_CACHE_DIR, RETOUCH_CACHE_DIR, cache_storage_path, is_cache_directory_name,
     is_cache_relative_path,
 };
-use filetime::{FileTime, set_file_times};
 use sea_orm::{ActiveModelTrait, EntityTrait, IntoActiveModel, Set, TransactionTrait};
 use walkdir::WalkDir;
 
@@ -358,9 +357,10 @@ fn move_path_preserving(source: &Path, destination: &Path, conflicts: &Path) -> 
                 destination.display()
             )
         })?;
-        let accessed = FileTime::from_last_access_time(&metadata);
-        let modified = FileTime::from_last_modification_time(&metadata);
-        set_file_times(destination, accessed, modified)
+        let times = fs::FileTimes::new()
+            .set_accessed(metadata.accessed()?)
+            .set_modified(metadata.modified()?);
+        fs::set_times(destination, times)
             .with_context(|| format!("preserving timestamps on {}", destination.display()))?;
     }
     fs::remove_file(source)

@@ -92,6 +92,7 @@ impl DiffusionCliArgs {
 }
 
 #[derive(Subcommand, Debug)]
+#[command(defer = true)]
 pub(crate) enum CommandKind {
     /// Launch the desktop wizard and embedded review webview.
     App,

@@ -251,8 +251,8 @@ impl FontBackend for ProductionBackend {
     fn encode(&self, source: &[u8]) -> Result<Vec<u8>> {
         let options = EncodeOptions {
             quality: BrotliQuality::from(9),
+            transform_glyf_loca: true,
             threads: None,
-            ..EncodeOptions::default()
         };
         encode_with_options(source, options).context("encoding TTF as WOFF2")
     }

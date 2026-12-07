@@ -15,7 +15,6 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use filetime::{FileTime, set_file_mtime};
 use indicatif::{MultiProgress, ProgressBar, ProgressStyle};
 use tempfile::NamedTempFile;
 use walkdir::WalkDir;
@@ -906,11 +905,10 @@ fn copy_atomic(
     if after.len() != source.size || after.modified().ok() != Some(source.modified) {
         bail!("camera file changed during transfer");
     }
-    set_file_mtime(
-        temporary.path(),
-        FileTime::from_system_time(source.modified),
-    )
-    .with_context(|| format!("preserving timestamp for {}", destination.display()))?;
+    temporary
+        .as_file()
+        .set_modified(source.modified)
+        .with_context(|| format!("preserving timestamp for {}", destination.display()))?;
 
     match fs::hard_link(temporary.path(), destination) {
         Ok(()) => {
@@ -1041,9 +1039,10 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         fs::write(root.path().join("DSC_0001.JPG"), b"jpeg").unwrap();
         fs::write(root.path().join("DSC_0001.NEF"), b"raw").unwrap();
-        let now = FileTime::from_unix_time(1_700_000_000, 0);
-        set_file_mtime(root.path().join("DSC_0001.JPG"), now).unwrap();
-        set_file_mtime(root.path().join("DSC_0001.NEF"), now).unwrap();
+        let now =
+            fs::FileTimes::new().set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000));
+        fs::set_times(root.path().join("DSC_0001.JPG"), now).unwrap();
+        fs::set_times(root.path().join("DSC_0001.NEF"), now).unwrap();
 
         let mut sources = scan_storage(&storage(), root.path()).unwrap();
         sources.sort_by(compare_sources);
@@ -1057,8 +1056,9 @@ mod tests {
         let destination_root = tempfile::tempdir().unwrap();
         let source_path = source_root.path().join("DSC_0001.NEF");
         fs::write(&source_path, b"camera raw").unwrap();
-        let modified = FileTime::from_unix_time(1_700_000_000, 123_000_000);
-        set_file_mtime(&source_path, modified).unwrap();
+        let modified = fs::FileTimes::new()
+            .set_modified(UNIX_EPOCH + Duration::new(1_700_000_000, 123_000_000));
+        fs::set_times(&source_path, modified).unwrap();
         let source = scan_storage(&storage(), source_root.path())
             .unwrap()
             .pop()
@@ -1136,9 +1136,9 @@ mod tests {
         fs::create_dir_all(&output).unwrap();
         for directory in [&first_camera, &second_camera, &input] {
             fs::write(directory.join("DSC_0001.NEF"), b"raw").unwrap();
-            set_file_mtime(
+            fs::set_times(
                 directory.join("DSC_0001.NEF"),
-                FileTime::from_unix_time(1_700_000_000, 0),
+                fs::FileTimes::new().set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
             )
             .unwrap();
         }
@@ -1219,9 +1219,9 @@ mod tests {
         fs::create_dir_all(&output).unwrap();
         for directory in [&camera, &input] {
             fs::write(directory.join("DSC_0001.NEF"), b"raw").unwrap();
-            set_file_mtime(
+            fs::set_times(
                 directory.join("DSC_0001.NEF"),
-                FileTime::from_unix_time(1_700_000_000, 0),
+                fs::FileTimes::new().set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000)),
             )
             .unwrap();
         }
@@ -1285,9 +1285,10 @@ mod tests {
         fs::create_dir_all(&output).unwrap();
         fs::write(camera.join("DSC_0001.NEF"), b"camera b raw").unwrap();
         fs::write(input.join("DSC_0001.dng"), b"camera a dng").unwrap();
-        let modified = FileTime::from_unix_time(1_700_000_000, 0);
-        set_file_mtime(camera.join("DSC_0001.NEF"), modified).unwrap();
-        set_file_mtime(input.join("DSC_0001.dng"), modified).unwrap();
+        let modified =
+            fs::FileTimes::new().set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000));
+        fs::set_times(camera.join("DSC_0001.NEF"), modified).unwrap();
+        fs::set_times(input.join("DSC_0001.dng"), modified).unwrap();
 
         let exiftool = root.path().join("exiftool");
         fs::write(

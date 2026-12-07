@@ -8,7 +8,6 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail};
-use filetime::{FileTime, set_file_times};
 use serde::{Deserialize, Deserializer};
 use tempfile::Builder;
 
@@ -577,12 +576,12 @@ fn validate_source_identity(
     dng: &Path,
     dng_identity: &DngMetadata,
 ) -> Result<()> {
-    let source_metadata = fs::metadata(source)
-        .with_context(|| format!("reading metadata for {}", source.display()))?;
-    let dng_metadata =
-        fs::metadata(dng).with_context(|| format!("reading metadata for {}", dng.display()))?;
-    let source_modified = FileTime::from_last_modification_time(&source_metadata);
-    let dng_modified = FileTime::from_last_modification_time(&dng_metadata);
+    let source_modified = fs::metadata(source)
+        .and_then(|metadata| metadata.modified())
+        .with_context(|| format!("reading modification time for {}", source.display()))?;
+    let dng_modified = fs::metadata(dng)
+        .and_then(|metadata| metadata.modified())
+        .with_context(|| format!("reading modification time for {}", dng.display()))?;
     if source_modified != dng_modified {
         bail!(
             "DNG {} does not match the modification time of {}; refusing to replace a possible different RAW",
@@ -734,9 +733,10 @@ fn preserve_source_filesystem_metadata(source: &Path, output: &Path) -> Result<(
         .with_context(|| format!("reading metadata for {}", source.display()))?;
     fs::set_permissions(output, metadata.permissions())
         .with_context(|| format!("preserving permissions on {}", output.display()))?;
-    let accessed = FileTime::from_last_access_time(&metadata);
-    let modified = FileTime::from_last_modification_time(&metadata);
-    set_file_times(output, accessed, modified)
+    let times = fs::FileTimes::new()
+        .set_accessed(metadata.accessed()?)
+        .set_modified(metadata.modified()?);
+    fs::set_times(output, times)
         .with_context(|| format!("preserving timestamps on {}", output.display()))
 }
 
@@ -851,14 +851,13 @@ fn find_in_path(name: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filetime::set_file_mtime;
     use std::{
         io::Write as _,
         os::unix::fs::PermissionsExt as _,
         process::Stdio,
         sync::mpsc,
         thread,
-        time::{Duration, Instant},
+        time::{Duration, Instant, UNIX_EPOCH},
     };
 
     const LOCK_HOLDER_TARGET_ENV: &str = "MINI_FILM_DNG_LOCK_HOLDER_TARGET";
@@ -1117,11 +1116,14 @@ printf '%s\n' 'fake validated dng' > "$destination/$stem.dng"
         assert!(source.is_file());
         assert!(DngFallbackConfig::generated_this_process(prepared.active()));
 
-        let source_mtime = FileTime::from_last_modification_time(&fs::metadata(&source).unwrap());
-        set_file_mtime(&source, FileTime::from_unix_time(1, 0)).unwrap();
+        let source_file = File::open(&source).unwrap();
+        let source_mtime = source_file.metadata().unwrap().modified().unwrap();
+        source_file
+            .set_modified(UNIX_EPOCH + Duration::from_secs(1))
+            .unwrap();
         let error = fallback.prepare_known(&source).unwrap_err();
         assert!(error.to_string().contains("modification time"));
-        set_file_mtime(&source, source_mtime).unwrap();
+        source_file.set_modified(source_mtime).unwrap();
 
         fallback.finish_successful_development(&prepared).unwrap();
         assert!(!source.exists());

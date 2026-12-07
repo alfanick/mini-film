@@ -6069,9 +6069,10 @@ fn published_gallery_download_route_archives_portable_assets() {
         .block_on(axum::body::to_bytes(response.into_body(), usize::MAX))
         .unwrap();
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(body)).unwrap();
-    let names = (0..archive.len())
-        .map(|index| archive.by_index(index).unwrap().name().to_string())
-        .collect::<HashSet<_>>();
+    let names = archive
+        .file_names()
+        .collect::<zip::result::ZipResult<HashSet<_>>>()
+        .unwrap();
     assert!(names.contains("finals/index.html"));
     assert!(names.contains("finals/gallery.js"));
     assert!(names.contains("finals/gallery.css"));

@@ -172,7 +172,7 @@ mini-film daemon /path/to/inbox /path/to/output \
 
 ## Build
 
-Source builds require Rust, Node.js 24.12 or newer, and npm on `PATH`. Cargo
+Source builds require Rust 1.99 or newer, Node.js 24.12 or newer, and npm on `PATH`. Cargo
 automatically installs the locked frontend dependencies, lints and checks the
 review UI's TypeScript, and bundles it into one JavaScript file embedded in the binary.
 The first build needs access to the npm registry (or a populated npm cache).

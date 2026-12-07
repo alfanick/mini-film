@@ -2974,7 +2974,10 @@ letter-spacing: 0;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use filetime::{FileTime, set_file_mtime};
+
+    fn set_mtime(path: &Path, modified: SystemTime) {
+        fs::set_times(path, fs::FileTimes::new().set_modified(modified)).unwrap();
+    }
 
     fn sample_thumb(name: &str, width: u32, height: u32) -> SampleThumb {
         SampleThumb {
@@ -3652,25 +3655,17 @@ mod tests {
             .unwrap();
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(2 * 24 * 60 * 60);
 
-        set_file_mtime(&image, FileTime::from_system_time(now - SAMPLER_CACHE_TTL)).unwrap();
+        set_mtime(&image, now - SAMPLER_CACHE_TTL);
         assert!(fresh_decodable_sampler_image_at(&image, now));
 
-        set_file_mtime(
-            &image,
-            FileTime::from_system_time(now - SAMPLER_CACHE_TTL - Duration::from_secs(1)),
-        )
-        .unwrap();
+        set_mtime(&image, now - SAMPLER_CACHE_TTL - Duration::from_secs(1));
         assert!(!fresh_decodable_sampler_image_at(&image, now));
 
-        set_file_mtime(
-            &image,
-            FileTime::from_system_time(now + Duration::from_secs(1)),
-        )
-        .unwrap();
+        set_mtime(&image, now + Duration::from_secs(1));
         assert!(!fresh_decodable_sampler_image_at(&image, now));
 
         fs::write(&image, b"not a JPEG").unwrap();
-        set_file_mtime(&image, FileTime::from_system_time(now)).unwrap();
+        set_mtime(&image, now);
         assert!(!fresh_decodable_sampler_image_at(&image, now));
     }
 
@@ -3990,23 +3985,18 @@ mod tests {
             &destinations.diffusion_image,
             &destinations.manifest,
         ] {
-            set_file_mtime(path, FileTime::from_system_time(now)).unwrap();
+            set_mtime(path, now);
         }
         assert!(destinations.is_valid_at(now));
 
-        set_file_mtime(
+        set_mtime(
             &destinations.manifest,
-            FileTime::from_system_time(now - SAMPLER_CACHE_TTL - Duration::from_secs(1)),
-        )
-        .unwrap();
+            now - SAMPLER_CACHE_TTL - Duration::from_secs(1),
+        );
         assert!(!destinations.is_valid_at(now));
 
-        set_file_mtime(&destinations.manifest, FileTime::from_system_time(now)).unwrap();
-        set_file_mtime(
-            &destinations.profile_image,
-            FileTime::from_system_time(now + Duration::from_secs(1)),
-        )
-        .unwrap();
+        set_mtime(&destinations.manifest, now);
+        set_mtime(&destinations.profile_image, now + Duration::from_secs(1));
         assert!(!destinations.is_valid_at(now));
     }
 

@@ -11,7 +11,6 @@ use std::{
 use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Local, NaiveDateTime, TimeZone, Utc};
 use exif::{Reader, Tag};
-use filetime::{FileTime, set_file_atime, set_file_mtime};
 use mini_film::{
     DiffusionSettings, GrainEngine, GrainSettings, ProfileAdjustments, SharpeningSettings,
     ToneCurves,
@@ -208,7 +207,11 @@ pub(crate) fn sync_output_timestamps_from_exif(raw: &Path, output: &Path) -> Res
         },
     };
 
-    set_file_times(output, &timestamp)?;
+    let times = fs::FileTimes::new()
+        .set_accessed(timestamp)
+        .set_modified(timestamp);
+    fs::set_times(output, times)
+        .with_context(|| format!("setting timestamps for {}", output.display()))?;
     Ok(true)
 }
 
@@ -1784,15 +1787,6 @@ fn exif_exposure_program(exif: &exif::Exif) -> Option<String> {
     }
 }
 
-fn set_file_times(path: &Path, timestamp: &SystemTime) -> Result<()> {
-    let file_time = FileTime::from_system_time(*timestamp);
-    set_file_atime(path, file_time)
-        .with_context(|| format!("setting access time for {}", path.display()))?;
-    set_file_mtime(path, file_time)
-        .with_context(|| format!("setting modification time for {}", path.display()))?;
-    Ok(())
-}
-
 pub(crate) fn extract_capture_time(raw: &Path) -> Result<Option<SystemTime>> {
     let raw_file =
         File::open(raw).with_context(|| format!("opening raw file {}", raw.display()))?;
@@ -1979,7 +1973,6 @@ mod tests {
     };
     use crate::app::profile::ResolvedProfileMetadata;
     use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
-    use filetime::{FileTime, set_file_atime, set_file_mtime};
     use mini_film::{DiffusionMethod, DiffusionSettings, GrainSettings, SharpeningSettings};
     use std::time::{Duration, UNIX_EPOCH};
     use std::{fs, path::Path, process::Command};
@@ -2443,17 +2436,13 @@ mod tests {
         fs::write(&output, b"out").unwrap();
 
         let past_time = UNIX_EPOCH + Duration::from_secs(1_650_000_000);
-        let file_time = FileTime::from_system_time(past_time);
-        set_file_atime(&raw, file_time).unwrap();
-        set_file_mtime(&raw, file_time).unwrap();
+        fs::set_times(&raw, fs::FileTimes::new().set_modified(past_time)).unwrap();
 
         sync_output_timestamps_from_exif(&raw, &output).unwrap();
 
-        let output_time = fs::metadata(&output).unwrap().modified().unwrap();
-        assert_eq!(
-            output_time.duration_since(UNIX_EPOCH).unwrap().as_secs(),
-            past_time.duration_since(UNIX_EPOCH).unwrap().as_secs(),
-        );
+        let metadata = fs::metadata(&output).unwrap();
+        assert_eq!(metadata.modified().unwrap(), past_time);
+        assert_eq!(metadata.accessed().unwrap(), past_time);
     }
 
     #[test]

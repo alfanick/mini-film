@@ -149,7 +149,7 @@ impl From<&ResourceUsage> for ResourceUsageSummary {
 }
 
 pub(crate) fn sample_usage_block() -> Option<ResourceUsage> {
-    let mut system = System::new_all();
+    let mut system = System::new_all().ok()?;
     system.refresh_all();
     let pid = Pid::from(std::process::id() as usize);
     let process = system.process(pid)?;
