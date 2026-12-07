@@ -1,3 +1,0 @@
-[submodule "frontend/gtk4"]
-	path = frontend/gtk4
-	url = https://github.com/alfanick/mini-film-gtk4.git
